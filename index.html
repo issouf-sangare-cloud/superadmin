@@ -57,12 +57,21 @@ function bak(k,name,text){try{const a=JSON.parse(LS.getItem("sa.bak")||"[]");if(
 function loadJ(name,text){let a;try{a=JSON.parse(text);if(!Array.isArray(a))throw 0}catch(e){return toast(name+" : fichier JSON illisible.",1)}
  const s=a.length?("nom" in a[0]||"url" in a[0]):/site/i.test(name),b=F.bib||(F.bib={name:"documents.json + sites.json",text:"",d:{docs:[],sites:[]},snap:"",n:{}});
  b.d[s?"sites":"docs"]=a;b.n[s?"sites":"docs"]=name;b.snap=SH(b.d);log("Chargé : "+name+" → Bibliothèque");toast("✔ "+name+" chargé");render()}
+function upgradeBibHtml(html){
+ const a=html.indexOf('fetch("documents.json")'),z=html.indexOf('/* ===== Application installable',a);
+ if(a<0||z<0)return html;
+ const boot='/* Chargement autonome depuis les données intégrées au HTML */\n'+
+ 'var embeddedBib=document.getElementById("bib-data");\n'+
+ 'if(embeddedBib){try{var embeddedData=JSON.parse(embeddedBib.textContent||"{}");DOCS=Array.isArray(embeddedData.documents)?embeddedData.documents:[];SITES=Array.isArray(embeddedData.sites)?embeddedData.sites:[];}catch(e){DOCS=[];SITES=[];console.error("Données Bibliothèque illisibles",e);}buildFilters();render();}\n'+
+ 'else{Promise.all([fetch("documents.json").then(function(r){if(!r.ok)throw new Error("documents.json");return r.json();}).catch(function(){return [];}),fetch("sites.json").then(function(r){if(!r.ok)throw new Error("sites.json");return r.json();}).catch(function(){return [];})]).then(function(v){DOCS=v[0];SITES=v[1];buildFilters();render();});}\n\n';
+ return html.slice(0,a)+boot+html.slice(z);
+}
 function bibHtml(){
  const b=F.bib, payload=JSON.stringify({documents:b.d.docs,sites:b.d.sites,version:2},null,1).replace(/</g,"\\u003c");
- if(b.text&&RX.bib.test(b.text))return b.text.replace(RX.bib,(m,x,y,z)=>x+payload+z);
+ if(b.text&&RX.bib.test(b.text))return upgradeBibHtml(b.text.replace(RX.bib,(m,x,y,z)=>x+payload+z));
  if(b.text){
   const tag='<script id="bib-data" type="application/json">'+payload+'<\/script>';
-  return /<\/body>/i.test(b.text)?b.text.replace(/<\/body>/i,tag+"\\n</body>"):b.text+"\\n"+tag;
+  return upgradeBibHtml(/<\/body>/i.test(b.text)?b.text.replace(/<\/body>/i,tag+"\\n</body>"):b.text+"\\n"+tag);
  }
  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bibliothèque numérique</title><style>
  :root{font-family:system-ui,sans-serif;color:#17283c;background:#f3f6fa}body{margin:0;padding:24px;max-width:1100px;margin:auto}h1{color:#10243a}.muted{color:#64748b}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.item{background:white;border:1px solid #dce5ef;border-radius:12px;padding:16px}.item h2{font-size:17px;margin:0 0 8px}.item a{display:inline-block;margin-top:10px;background:#155eef;color:white;padding:9px 12px;border-radius:8px;text-decoration:none}.filters{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.filters input,.filters select{padding:11px;border:1px solid #cbd5e1;border-radius:8px;min-width:180px;flex:1}
