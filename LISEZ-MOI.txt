@@ -1,0 +1,13 @@
+SUPERADMIN - INSTALLATION
+
+1. Decompressez ce dossier.
+2. Sur GitHub, creez un depot (ex. "superadmin"), Add file > Upload files, envoyez tous les fichiers, Commit changes.
+3. Settings > Pages > Deploy from a branch > main > / (root) > Save.
+4. Ouvrez https://VOTRE-PSEUDO.github.io/superadmin/ dans Chrome, puis menu > Installer l'application.
+
+UTILISATION
+- Au premier lancement, creez un mot de passe (8 caracteres min.).
+- Accueil : deposez les fichiers a modifier (index.html du hub, du portail, de Cap Concours, ou documents.json / sites.json de la Bibliotheque).
+- Modifiez, puis Publier > Telecharger, et remplacez le fichier correspondant dans votre depot GitHub.
+
+SECURITE : le mot de passe protege seulement l'ouverture sur l'appareil. La console ne contient aucune donnee : elle travaille sur les fichiers que vous chargez.
