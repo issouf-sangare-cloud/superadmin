@@ -70,7 +70,7 @@ function ser(k){const f=F[k],d=f.d,now=new Date().toISOString(),J=(o,s)=>JSON.st
  if(k=="cc")return f.text.replace(RX.cb,(m,a,b,c)=>a+J({version:1,updated:now,questions:d.q.map(oq),hidden:[...d.h]},1)+c);
  return f.text.replace(RX.hub,()=>"DEF="+J(d)+";\nfunction get")}
 function save(k){const f=F[k];f.text=ser(k);f.snap=SH(f.d);return f.text}
-function dlf(n,c,t){const u=URL.createObjectURL(c instanceof Blob?c:new Blob([c],{type:t||"text/html;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(u),2e3)}
+function dlf(n,c,t){const u=URL.createObjectURL(c instanceof Blob?c:new Blob([c],{type:t||(/\.json$/i.test(n)?"application/json":/\.(csv)$/i.test(n)?"text/csv":"text/html;charset=utf-8")})),a=document.createElement("a");a.href=u;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(u),2e3)}
 const crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})(),crc=b=>{let c=-1;for(const x of b)c=crcT[(c^x)&255]^(c>>>8);return(c^-1)>>>0};
 function zip(fs){const e=new TextEncoder(),P=[],C=[];let o=0,cs=0;for(const[n,t]of fs){const nb=e.encode(n),d=t instanceof Uint8Array?t:e.encode(t),c=crc(d),h=new DataView(new ArrayBuffer(30)),g=new DataView(new ArrayBuffer(46));
  h.setUint32(0,0x04034b50,1);h.setUint16(4,20,1);h.setUint16(6,0x800,1);h.setUint32(14,c,1);h.setUint32(18,d.length,1);h.setUint32(22,d.length,1);h.setUint16(26,nb.length,1);P.push(h.buffer,nb,d);
