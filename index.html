@@ -64,7 +64,11 @@ function upgradeBibHtml(html){
  'var embeddedBib=document.getElementById("bib-data");\n'+
  'if(embeddedBib){try{var embeddedData=JSON.parse(embeddedBib.textContent||"{}");DOCS=Array.isArray(embeddedData.documents)?embeddedData.documents:[];SITES=Array.isArray(embeddedData.sites)?embeddedData.sites:[];}catch(e){DOCS=[];SITES=[];console.error("Données Bibliothèque illisibles",e);}buildFilters();render();}\n'+
  'else{Promise.all([fetch("documents.json").then(function(r){if(!r.ok)throw new Error("documents.json");return r.json();}).catch(function(){return [];}),fetch("sites.json").then(function(r){if(!r.ok)throw new Error("sites.json");return r.json();}).catch(function(){return [];})]).then(function(v){DOCS=v[0];SITES=v[1];buildFilters();render();});}\n\n';
- return html.slice(0,a)+boot+html.slice(z);
+ var out=html.slice(0,a)+boot+html.slice(z);
+ out=out.replace('  $("r-dl").href=d.file; $("r-dl").onclick=function(){ track("telechargement",d); };', '  var currentPdfUrl=null;\n  try{if(/^data:application\\/pdf;base64,/i.test(d.file||"")){var raw=atob(d.file.split(",")[1]),bytes=new Uint8Array(raw.length);for(var bi=0;bi<raw.length;bi++)bytes[bi]=raw.charCodeAt(bi);currentPdfUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));$("r-dl").href=currentPdfUrl;$("r-dl").download=(d.fileName||d.t||"document")+".pdf";}else{$("r-dl").href=d.file;$("r-dl").removeAttribute("download");}}catch(e){$("r-dl").href="#";}\n  $("r-dl").onclick=function(){ track("telechargement",d); };');
+ out=out.replace('  $("r-close").onclick=function(){ if(window._io) window._io.disconnect(); rd.hidden=true; body.innerHTML=""; document.body.style.overflow=""; };', '  $("r-close").onclick=function(){ if(window._io) window._io.disconnect(); rd.hidden=true; body.innerHTML=""; document.body.style.overflow=""; if(currentPdfUrl){URL.revokeObjectURL(currentPdfUrl);currentPdfUrl=null;} };');
+ out=out.replace('    var r=await fetch(d.file); if(!r.ok) throw new Error("http");\n    var buf=await r.arrayBuffer();', '    var buf;\n    if(/^data:application\\/pdf;base64,/i.test(d.file||"")){var b64=d.file.split(",")[1],bin=atob(b64),bytes=new Uint8Array(bin.length);for(var bi=0;bi<bin.length;bi++)bytes[bi]=bin.charCodeAt(bi);buf=bytes;}\n    else{var r=await fetch(d.file);if(!r.ok)throw new Error("http");buf=await r.arrayBuffer();}');
+ return out;
 }
 function bibHtml(){
  const b=F.bib, payload=JSON.stringify({documents:b.d.docs,sites:b.d.sites,version:2},null,1).replace(/</g,"\\u003c");
