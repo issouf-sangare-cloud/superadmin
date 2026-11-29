@@ -57,14 +57,18 @@ function bak(k,name,text){try{const a=JSON.parse(LS.getItem("sa.bak")||"[]");if(
 function loadJ(name,text){let a;try{a=JSON.parse(text);if(!Array.isArray(a))throw 0}catch(e){return toast(name+" : fichier JSON illisible.",1)}
  const s=a.length?("nom" in a[0]||"url" in a[0]):/site/i.test(name),b=F.bib||(F.bib={name:"documents.json + sites.json",text:"",d:{docs:[],sites:[]},snap:"",n:{}});
  b.d[s?"sites":"docs"]=a;b.n[s?"sites":"docs"]=name;b.snap=SH(b.d);log("Chargé : "+name+" → Bibliothèque");toast("✔ "+name+" chargé");render()}
-const outs=k=>{if(k=="bib"){const b=F.bib,J=o=>JSON.stringify(o,null,1)+"\n";b.snap=SH(b.d);if(RX.bib.test(b.text||""))return[["index.html",b.text.replace(RX.bib,(m,x,y,z)=>x+JSON.stringify({documents:b.d.docs,sites:b.d.sites},null,1).replace(/</g,"\\u003c")+z)]];b.n=b.n||{};return[[b.n.docs||"documents.json",J(b.d.docs)],[b.n.sites||"sites.json",J(b.d.sites)]]}return[["index.html",save(k)]]};
+const outs=k=>{if(k=="bib"){const b=F.bib,J=o=>JSON.stringify(o,null,1)+"\n";b.snap=SH(b.d);if(RX.bib.test(b.text||""))return[["index.html",b.text.replace(RX.bib,(m,x,y,z)=>x+JSON.stringify({documents:b.d.docs,sites:b.d.sites},null,1).replace(/</g,"\\u003c")+z)]];b.n=b.n||{};const files=[];if(b.text)files.push(["index.html",b.text]);files.push([b.n.docs||"documents.json",J(b.d.docs)],[b.n.sites||"sites.json",J(b.d.sites)]);return files}return[["index.html",save(k)]]};
 function load(name,text){if(/^\s*\[/.test(text))return loadJ(name,text);let k,d;try{if(RX.pt.test(text)){k="pt";d=JSON.parse(text.match(RX.pt)[2]);d.categories=d.categories||[];d.sites=d.sites||[];d.portal={title:"",tagline:"",footer:"",...d.portal}}
  else if(RX.cb.test(text)&&RX.cd.test(text)){k="cc";const bk=JSON.parse(text.match(RX.cb)[2]);d={q:(bk.questions||[]).map(nz),h:new Set(bk.hidden||[]),b:new Function(text.match(RX.cd)[1]+"\nreturn rawBaseQuestions;")().map(nz)}}
  else if(RX.hub.test(text)){k="hub";d=JSON.parse(text.match(RX.hub)[1]);d.items=d.items||[]}
  else if(RX.bib.test(text)){k="bib";const j=JSON.parse(text.match(RX.bib)[2]);d={docs:j.documents||[],sites:j.sites||[]}}
+ else if(/biblioth[eè]que/i.test((text.match(/<title>([^<]*)/)||[])[1]||"")){k="bib";d=F.bib?F.bib.d:{docs:[],sites:[]}}
  else{const ti=(text.match(/<title>([^<]*)/)||[])[1]||"";return toast(/admin/i.test(ti)?name+" est une console d’administration, pas un site : chargez le site lui-même.":/biblioth/i.test(ti)?name+" est une ancienne version de la Bibliothèque (sans bloc de données) : utilisez la dernière version, ou chargez documents.json et sites.json.":/tontine/i.test(ti)?name+" (SmartTontine) n’a pas de données modifiables ici : ses données restent dans l’appli.":name+" : fichier non reconnu. Chargez le hub, le portail applicatif, Cap Concours (index.html) ou documents.json / sites.json.",1)}}catch(e){return toast("Données illisibles dans "+name,1)}
  if(dirty(k)&&!confirm("Des modifications non téléchargées existent pour "+NAMES[k][1]+". Les remplacer ?"))return;
- bak(k,name,text);F[k]={name,text,d,snap:SH(d)};log("Chargé : "+name+" → "+NAMES[k][1]);toast("✔ "+NAMES[k][1]+" chargé");render()}
+ bak(k,name,text);
+ if(k=="bib"&&/biblioth[eè]que/i.test((text.match(/<title>([^<]*)/)||[])[1]||"")&&!RX.bib.test(text)){F.bib={name,text,d,snap:SH(d),n:F.bib?.n||{}}}
+ else F[k]={name,text,d,snap:SH(d)};
+ log("Chargé : "+name+" → "+NAMES[k][1]);toast("✔ "+NAMES[k][1]+" chargé");render()}
 function ser(k){const f=F[k],d=f.d,now=new Date().toISOString(),J=(o,s)=>JSON.stringify(o,null,s).replace(/</g,"\\u003c");
  if(k=="pt")return f.text.replace(RX.pt,(m,a,b,c)=>a+J({...d,updated:now},1)+c);
  if(k=="cc")return f.text.replace(RX.cb,(m,a,b,c)=>a+J({version:1,updated:now,questions:d.q.map(oq),hidden:[...d.h]},1)+c);
@@ -105,7 +109,7 @@ function diag(){const w=[],U=(n,u)=>{if(/^http:/i.test(u||""))w.push(n+" : lien 
  if(F.cc){const n=F.cc.d.q.filter(q=>q.why=="Aucune explication fournie.").length;if(n)w.push("Cap Concours : "+n+" question(s) ajoutée(s) sans explication")}
  return w}
 const PAGES={
-home:()=>{const w=diag();return`<h1>Tableau de bord</h1><label class="drop" for="pf">📂 <b>Déposez ou choisissez vos fichiers HTML</b><br><span class="mu">Hub, portail applicatif, Cap Concours, Bibliothèque (documents.json et sites.json) : détection automatique, tout reste sur cet appareil.</span><input id="pf" type="file" accept=".html,text/html,.json,application/json" multiple hidden></label>
+home:()=>{const w=diag();return`<h1>Tableau de bord</h1><label class="drop" for="pf">📂 <b>Déposez ou choisissez vos fichiers HTML</b><br><span class="mu">Hub, portail applicatif, Cap Concours, Bibliothèque ancienne ou récente (index.html + documents.json + sites.json) : détection automatique, tout reste sur cet appareil.</span><input id="pf" type="file" accept=".html,text/html,.json,application/json" multiple hidden></label>
 <div class="g3">${Object.keys(NAMES).map(k=>`<div class="card"><div class="hd"><h2>${NAMES[k][0]} ${NAMES[k][1]}</h2>${F[k]?`<span class="pill ${dirty(k)?"":"ok"}">${dirty(k)?"modifié":"chargé"}</span>`:'<span class="pill">à charger</span>'}</div><small>${NAMES[k][2]}</small>${F[k]?`<div class="kp">${kpi(k)}</div><button class="sec" data-go="${k}">Gérer →</button>`:""}</div>`).join("")}</div>
 <div class="card ${w.length?"warnb":""}"><h2>Diagnostic ${w.length?"⚠️ "+w.length:"✅"}</h2>${w.length?`<ul>${w.slice(0,12).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:'<p class="mu">Aucun problème détecté dans les fichiers chargés.</p>'}</div>
 <div class="card"><h2>Journal de session</h2>${logs.length?`<small>${logs.map(esc).join("<br>")}</small>`:'<p class="mu">Rien pour le moment.</p>'}</div>`},
