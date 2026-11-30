@@ -289,8 +289,9 @@ async function ghTest(){ghSync();if(!ghOk())return toast("Renseignez le compte e
 function ghDlg(repo,rows,warns,msg){return new Promise(res=>{const dl=$("#dlg");dl.innerHTML=`<form method="dialog"><h3>Publier sur GitHub</h3><p class="mu">${esc(repo)}</p><ul class="ls">${rows.map(r=>`<li><div><b>${esc(r.path)}</b><small>${esc(r.st)} · ${esc(r.size)}</small></div></li>`).join("")}</ul>${warns.map(w=>`<p class="wa">⚠️ ${esc(w)}</p>`).join("")}<label>Message du commit<textarea name="m" rows="2">${esc(msg)}</textarea></label><div class="ac"><button type="button" class="sec" data-cx="1">Annuler</button><button value="ok">Publier</button></div></form>`;dl.returnValue="";dl.onclose=()=>{if(dl.returnValue!="ok")return res(null);res((new FormData(dl.querySelector("form")).get("m")||"").trim()||msg)};dl.showModal()})}
 function ghUpload(k){
  ghSync();if(!F[k])return toast("Aucun fichier chargé.",1);
- const repo=((GH.repos||{})[k]||GH.repo||"").trim(),own=(GH.owner||"").trim();
- if(!/^[\w.-]+$/.test(own)||!/^[\w.-]+$/.test(repo)){toast("Renseignez le compte et le dépôt (page GitHub). Le jeton n’est pas nécessaire.",1);pg="gh";return render()}
+ const DEF={cc:"prepaconcours",bib:"Biblioth-que-num-rique"},repo=((GH.repos||{})[k]||GH.repo||DEF[k]||"").trim(),own=(GH.owner||"issouf-sangare-cloud").trim();
+ if(!/^[\w.-]+$/.test(own)){toast("Compte invalide : indiquez seulement le nom (ex. issouf-sangare-cloud).",1);pg="gh";return render()}
+ if(!/^[\w.-]+$/.test(repo)){toast("Dépôt manquant pour « "+NAMES[k][1]+" » : renseignez-le dans « Où publier chaque fichier ».",1);pg="gh";return render()}
  if(!gate2([k]))return;
  if(k=="bib"){const mi=F.bib.d.docs.filter(x=>!x.file||!x.file.startsWith("data:application/pdf;base64,"));if(mi.length)return toast(mi.length+" document(s) sans PDF intégré. Importez-les avant publication.",1)}
  const p=((GH.paths||{})[k]||"").trim().replace(/^\/+/,""),i=p.lastIndexOf("/"),dir=i<0?"":p.slice(0,i),br=ghBrU();
