@@ -262,7 +262,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button,[da
  else if(d.bd!=null){const x=BK[d.bd];dlf(x.name,x.text)}
  else if(d.br!=null){const x=BK[d.br];if(confirm("Remplacer la copie de travail par cet original ?"))load(x.name,x.text)}
  else if(b.id=="chpw"){const o=$("#p0").value,n=$("#p1").value;if(await hp(o,PW.s)!=PW.h)return toast("Mot de passe actuel incorrect.",1);if(n.length<8)return toast("8 caractères minimum.",1);PW.h=await hp(n,PW.s);LS.setItem("sa.pw",JSON.stringify(PW));$("#p0").value=$("#p1").value="";toast("✔ Mot de passe modifié.")}});
-document.addEventListener("input",e=>{const t=e.target,d=t.dataset;if(d.p){const[k,p]=d.p.split(":");sp(F[k].d,p,t.value);saveDraft()}else if(d.l){const L=links();L[d.l]=t.value.trim();try{LS.setItem("sa.links",JSON.stringify(L))}catch(x){}}else if(d.gh){GH[d.gh]=t.value.trim();ghSave()}else if(d.ghp){(GH.paths=GH.paths||{})[d.ghp]=t.value.trim();ghSave()}else if(d.q){QS[d.q]=t.value;shown=40;$("#L-"+d.q).innerHTML=d.q=="cb"?cbBody():body(d.q)}});
+document.addEventListener("input",e=>{const t=e.target,d=t.dataset;if(d.p){const[k,p]=d.p.split(":");sp(F[k].d,p,t.value);saveDraft()}else if(d.l){const L=links();L[d.l]=t.value.trim();try{LS.setItem("sa.links",JSON.stringify(L))}catch(x){}}else if(d.gh){GH[d.gh]=t.value.trim();ghSave()}else if(d.ghr!==undefined){(GH.repos=GH.repos||{})[d.ghr]=t.value.trim();ghSave()}else if(d.ghp){(GH.paths=GH.paths||{})[d.ghp]=t.value.trim();ghSave()}else if(d.q){QS[d.q]=t.value;shown=40;$("#L-"+d.q).innerHTML=d.q=="cb"?cbBody():body(d.q)}});
 document.addEventListener("change",e=>{if(e.target.dataset.ghRem!==undefined){GH.remember=e.target.checked;ghSave()}if(e.target.id=="pf"){const l=[...e.target.files];e.target.value="";fl(l)}if(e.target.id=="impf"){imp(e.target.files[0]);e.target.value=""}saveDraft()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveDraftNow()});
 window.addEventListener("pagehide",()=>{try{const snapshot=packDraft();if(snapshot.length<4500000)localStorage.setItem("sa.draft",snapshot)}catch(e){}});
@@ -273,7 +273,7 @@ addEventListener("beforeunload",e=>{if(nd()){e.preventDefault();e.returnValue=""
 let GH=(()=>{try{return JSON.parse(LS.getItem("sa.gh"))||{}}catch(e){return{}}})(),ghBusy=false;
 const ghSave=()=>{try{LS.setItem("sa.gh",JSON.stringify({owner:GH.owner,repo:GH.repo,branch:GH.branch,paths:GH.paths,repos:GH.repos,remember:GH.remember,token:GH.remember===false?"":GH.token}))}catch(e){}};
 const ghSync=()=>{document.querySelectorAll("[data-gh]").forEach(e=>{GH[e.dataset.gh]=e.value.trim()});if(GH.owner)GH.owner=GH.owner.replace(/^https?:\/\//i,"").replace(/^(www\.)?github\.com\//i,"").replace(/\.github\.io.*$/i,"").replace(/\/.*$/,"");document.querySelectorAll("[data-ghr]").forEach(e=>{(GH.repos=GH.repos||{})[e.dataset.ghr]=e.value.trim()});document.querySelectorAll("[data-ghp]").forEach(e=>{(GH.paths=GH.paths||{})[e.dataset.ghp]=e.value.trim()});ghSave()};
-let GHR=null;const ghRepo=()=>GHR||GH.repo||"";const ghOk=()=>/^[\w.-]+$/.test(GH.owner||"")&&!!GH.token;
+const ghNr=v=>(v||"").trim().replace(/^https?:\/\//i,"").replace(/^(www\.)?github\.com\/[^\/]+\//i,"").replace(/^[^\/]+\.github\.io\//i,"").replace(/[\/?#].*$/,"").replace(/\.git$/i,"");let GHR=null;const ghRepo=()=>GHR||GH.repo||"";const ghOk=()=>/^[\w.-]+$/.test(GH.owner||"")&&!!GH.token;
 const ghBr=()=>(GH.branch||"main").replace(/^\/+|\/+$/g,"");
 const ghBrU=()=>ghBr().split("/").map(encodeURIComponent).join("/");
 const ghBase=()=>"/repos/"+encodeURIComponent(GH.owner)+"/"+encodeURIComponent(ghRepo());
@@ -285,11 +285,11 @@ async function ghEntry(base,root,path){let t=root;const ps=path.split("/");for(l
 function ghPaths(k){const p=((GH.paths||{})[k]||"").trim().replace(/^\/+/,"");if(!p||!/\.html?$/i.test(p)||p.includes("..")||p.includes("//")||/[\\:*?"<>|]/.test(p))return null;const i=p.lastIndexOf("/");return{index:p,sw:(i<0?"":p.slice(0,i+1))+"sw.js"}}
 const ghMark=(k,t)=>({estate:RX.estate,hub:RX.hub,pt:RX.pt,cc:RX.cb,bib:RX.bib}[k]||/x^/).test(t)||(k=="bib"&&/biblioth[eè]que/i.test((t.match(/<title>([^<]*)/)||[])[1]||""));
 const fmtSz=n=>n>1048576?(n/1048576).toFixed(1)+" Mo":Math.max(1,Math.ceil(n/1024))+" Ko";
-async function ghTest(){ghSync();if(!ghOk())return toast("Renseignez le compte et le jeton.",1);const rs=[...new Set([GH.repo,...Object.values(GH.repos||{})].map(x=>(x||"").trim()).filter(Boolean))];if(!rs.length)return toast("Renseignez au moins un dépôt.",1);const out=[];let all=true;for(const r of rs){GHR=r;try{toast("Test de "+r+"…");const x=await gh(ghBase());if(!GH.branch)GH.branch=x.default_branch||"main";await gh(ghBase()+"/git/ref/heads/"+ghBrU());const w=!x.permissions||x.permissions.push!==false;if(!w)all=false;out.push((w?"✔ ":"❌ ")+x.full_name+(w?"":" (écriture refusée)"))}catch(e){all=false;out.push("❌ "+r+" : "+ghErr(e))}}GHR=null;GH.test={ok:all,t:Date.now(),msg:out.join(" | ")+" · branche "+ghBr()};ghSave();toast(all?"✔ "+rs.length+" dépôt(s) connecté(s)":"Un test a échoué : voir le détail",!all);render()}
+async function ghTest(){ghSync();if(!ghOk())return toast("Renseignez le compte et le jeton.",1);const rs=[...new Set([GH.repo,...Object.values(GH.repos||{})].map(ghNr).filter(Boolean))];if(!rs.length)return toast("Renseignez au moins un dépôt.",1);const out=[];let all=true;for(const r of rs){GHR=r;try{toast("Test de "+r+"…");const x=await gh(ghBase());if(!GH.branch)GH.branch=x.default_branch||"main";await gh(ghBase()+"/git/ref/heads/"+ghBrU());const w=!x.permissions||x.permissions.push!==false;if(!w)all=false;out.push((w?"✔ ":"❌ ")+x.full_name+(w?"":" (écriture refusée)"))}catch(e){all=false;out.push("❌ "+r+" : "+ghErr(e))}}GHR=null;GH.test={ok:all,t:Date.now(),msg:out.join(" | ")+" · branche "+ghBr()};ghSave();toast(all?"✔ "+rs.length+" dépôt(s) connecté(s)":"Un test a échoué : voir le détail",!all);render()}
 function ghDlg(repo,rows,warns,msg){return new Promise(res=>{const dl=$("#dlg");dl.innerHTML=`<form method="dialog"><h3>Publier sur GitHub</h3><p class="mu">${esc(repo)}</p><ul class="ls">${rows.map(r=>`<li><div><b>${esc(r.path)}</b><small>${esc(r.st)} · ${esc(r.size)}</small></div></li>`).join("")}</ul>${warns.map(w=>`<p class="wa">⚠️ ${esc(w)}</p>`).join("")}<label>Message du commit<textarea name="m" rows="2">${esc(msg)}</textarea></label><div class="ac"><button type="button" class="sec" data-cx="1">Annuler</button><button value="ok">Publier</button></div></form>`;dl.returnValue="";dl.onclose=()=>{if(dl.returnValue!="ok")return res(null);res((new FormData(dl.querySelector("form")).get("m")||"").trim()||msg)};dl.showModal()})}
 function ghUpload(k){
  ghSync();if(!F[k])return toast("Aucun fichier chargé.",1);
- const DEF={cc:"prepaconcours",bib:"Biblioth-que-num-rique"},repo=((GH.repos||{})[k]||GH.repo||DEF[k]||"").trim(),own=(GH.owner||"issouf-sangare-cloud").trim();
+ const DEF={cc:"prepaconcours",bib:"Biblioth-que-num-rique"},repo=ghNr((GH.repos||{})[k]||GH.repo||DEF[k]||""),own=(GH.owner||"issouf-sangare-cloud").trim();
  if(!/^[\w.-]+$/.test(own)){toast("Compte invalide : indiquez seulement le nom (ex. issouf-sangare-cloud).",1);pg="gh";return render()}
  if(!/^[\w.-]+$/.test(repo)){toast("Dépôt manquant pour « "+NAMES[k][1]+" » : renseignez-le dans « Où publier chaque fichier ».",1);pg="gh";return render()}
  if(!gate2([k]))return;
@@ -305,7 +305,7 @@ async function ghPublish(keys){
  ghSync();keys=keys.filter(k=>F[k]);
  if(!keys.length)return toast("Aucun fichier chargé.",1);
  if(!ghOk()){toast("Renseignez d’abord le compte et le jeton GitHub.",1);pg="gh";return render()}
- const g={};keys.forEach(k=>{const r=((GH.repos||{})[k]||GH.repo||"").trim();(g[r]=g[r]||[]).push(k)});
+ const g={};keys.forEach(k=>{const r=ghNr((GH.repos||{})[k]||GH.repo||"");(g[r]=g[r]||[]).push(k)});
  const bad=Object.keys(g).find(r=>!/^[\w.-]+$/.test(r));
  if(bad!==undefined){toast("Indiquez un dépôt valide pour « "+NAMES[g[bad][0]][1]+" » (ou un dépôt par défaut).",1);pg="gh";return render()}
  for(const r of Object.keys(g)){GHR=r;try{await ghPublishOne(g[r])}finally{GHR=null}}
