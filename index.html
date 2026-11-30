@@ -58,7 +58,7 @@ function loadJ(name,text){let a;try{a=JSON.parse(text);if(!Array.isArray(a))thro
  const s=a.length?("nom" in a[0]||"url" in a[0]):/site/i.test(name),b=F.bib||(F.bib={name:"documents.json + sites.json",text:"",d:{docs:[],sites:[]},snap:"",n:{}});
  b.d[s?"sites":"docs"]=a;b.n[s?"sites":"docs"]=name;b.snap=SH(b.d);log("Chargé : "+name+" → Bibliothèque");toast("✔ "+name+" chargé");render()}
 function upgradeBibHtml(html){
- const a=html.indexOf('fetch("documents.json")'),z=html.indexOf('/* ===== Application installable',a);
+ const MK='/* Chargement autonome depuis les données intégrées au HTML */',m=html.indexOf(MK),a=m>=0?m:html.indexOf('fetch("documents.json")'),z=a<0?-1:html.indexOf('/* ===== Application installable',a);
  if(a<0||z<0)return html;
  const boot='/* Chargement autonome depuis les données intégrées au HTML */\n'+
  'var embeddedBib=document.getElementById("bib-data");\n'+
@@ -70,7 +70,7 @@ function upgradeBibHtml(html){
  out=out.replace('    var r=await fetch(d.file); if(!r.ok) throw new Error("http");\n    var buf=await r.arrayBuffer();', '    var buf;\n    if(/^data:application\\/pdf;base64,/i.test(d.file||"")){var b64=d.file.split(",")[1],bin=atob(b64),bytes=new Uint8Array(bin.length);for(var bi=0;bi<bin.length;bi++)bytes[bi]=bin.charCodeAt(bi);buf=bytes;}\n    else{var r=await fetch(d.file);if(!r.ok)throw new Error("http");buf=await r.arrayBuffer();}');
  return out;
 }
-function bibHtml(){
+function bibHtmlRaw(){
  const b=F.bib, payload=JSON.stringify({documents:b.d.docs,sites:b.d.sites,version:2},null,1).replace(/</g,"\\u003c");
  if(b.text&&RX.bib.test(b.text))return upgradeBibHtml(b.text.replace(RX.bib,(m,x,y,z)=>x+payload+z));
  if(b.text){
@@ -84,12 +84,34 @@ function bibHtml(){
  const data=JSON.parse(document.getElementById('bib-data').textContent),docs=data.documents||[],q=document.getElementById('q'),cat=document.getElementById('cat'),niv=document.getElementById('niv'),list=document.getElementById('list');
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  [...new Set(docs.map(x=>x.cat).filter(Boolean))].forEach(x=>cat.add(new Option(x,x)));[...new Set(docs.map(x=>x.niv).filter(Boolean))].forEach(x=>niv.add(new Option(x,x)));
- function draw(){const term=q.value.toLowerCase();const a=docs.filter(x=>(!term||[x.t,x.a,x.m,x.cat].join(' ').toLowerCase().includes(term))&&(!cat.value||x.cat===cat.value)&&(!niv.value||x.niv===niv.value));list.innerHTML=a.map(x=>'<article class="item"><h2>'+esc(x.t)+'</h2><div class="muted">'+esc([x.a,x.an,x.m,x.niv].filter(Boolean).join(' · '))+'</div>'+(x.file&&x.file.startsWith('data:')?'<a href="'+x.file+'" target="_blank" rel="noopener">Ouvrir le PDF</a>':'<p class="muted">Document indisponible</p>')+'</article>').join('')||'<p class="muted">Aucun document trouvé.</p>'}
- [q,cat,niv].forEach(x=>x.addEventListener('input',draw));draw();
+ function draw(){const term=q.value.toLowerCase();const a=docs.filter(x=>(!term||[x.t,x.a,x.m,x.cat].join(' ').toLowerCase().includes(term))&&(!cat.value||x.cat===cat.value)&&(!niv.value||x.niv===niv.value));list.innerHTML=a.map(x=>'<article class="item"><h2>'+esc(x.t)+'</h2><div class="muted">'+esc([x.a,x.an,x.m,x.niv].filter(Boolean).join(' · '))+'</div>'+(x.file&&x.file.startsWith('data:')?'<a href="#" data-i="'+docs.indexOf(x)+'">Ouvrir le PDF</a> <a href="#" data-i="'+docs.indexOf(x)+'" data-dl="1">Télécharger</a>':'<p class="muted">Document indisponible</p>')+'</article>').join('')||'<p class="muted">Aucun document trouvé.</p>'}
+ [q,cat,niv].forEach(x=>x.addEventListener('input',draw));
+ list.addEventListener('click',e=>{const a=e.target.closest('a[data-i]');if(!a)return;e.preventDefault();const x=docs[+a.dataset.i],bin=atob(x.file.split(',')[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);const url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'}));if(a.dataset.dl){const l=document.createElement('a');l.href=url;l.download=(x.fileName||x.t||'document').replace(/\.pdf$/i,'')+'.pdf';l.click()}else window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000)});
+ draw();
  <\/script></body></html>`;
 }
+const vid=()=>Date.now().toString(36);
+const SWREG='if("serviceWorker" in navigator){window.__swHad=!!navigator.serviceWorker.controller;var __rl=false;navigator.serviceWorker.addEventListener("controllerchange",function(){if(__rl||!window.__swHad)return;__rl=true;location.reload();});window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").then(function(r){r.update();}).catch(function(){});});}';
+function bibHtml(ver){ver=ver||vid();let h=bibHtmlRaw();
+ h=h.replace(/\/\* Sans sw\.js[^\n]*\n[^\n]*\n/,()=>SWREG+"\n");
+ if(!/serviceWorker\.register\(/.test(h)){const tag="<script>"+SWREG+"<\/script>";h=/<\/body>/i.test(h)?h.replace(/<\/body>/i,()=>tag+"\n</body>"):h+"\n"+tag}
+ h=h.replace(/<meta name="build"[^>]*>\n?/,"");
+ const mt='<meta name="build" content="'+ver+'">\n';
+ return /<\/head>/i.test(h)?h.replace(/<\/head>/i,()=>mt+"</head>"):mt+h}
+function bibSw(ver){return[
+'/* sw.js — généré avec index.html (build '+ver+') : publier les DEUX fichiers ensemble */',
+'const V="biblio-'+ver+'";',
+'const PRE=["./","index.html","manifest.webmanifest"];',
+'const CDN=["https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js","https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"];',
+'self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(async c=>{await Promise.all(PRE.map(u=>c.add(u).catch(()=>{})));await Promise.all(CDN.map(u=>fetch(u,{mode:"no-cors"}).then(r=>c.put(u,r)).catch(()=>{})))}).then(()=>self.skipWaiting()))});',
+'self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});',
+'const keep=(r,x)=>{if(x&&(x.ok||x.type==="opaque")){const c=x.clone();caches.open(V).then(ch=>ch.put(r,c))}return x};',
+'self.addEventListener("fetch",e=>{const r=e.request;if(r.method!=="GET")return;const u=new URL(r.url);',
+' if(r.mode==="navigate"||u.pathname.endsWith("/index.html")||u.pathname.endsWith(".json")){e.respondWith(fetch(r).then(x=>keep(r,x)).catch(()=>caches.match(r).then(m=>m||caches.match("index.html"))));return}',
+' e.respondWith(caches.match(r).then(m=>m||fetch(r).then(x=>keep(r,x))))});',
+''].join("\n")}
 const outs=k=>{
- if(k=="bib"){const b=F.bib;b.snap=SH(b.d);return[["index.html",bibHtml()]]}
+ if(k=="bib"){const b=F.bib,v=vid(),h=bibHtml(v);b.snap=SH(b.d);return[["index.html",h],["sw.js",bibSw(v)]]}
  return[["index.html",save(k)]]
 };
 function load(name,text){if(/^\s*\[/.test(text))return loadJ(name,text);let k,d;try{if(RX.pt.test(text)){k="pt";d=JSON.parse(text.match(RX.pt)[2]);d.categories=d.categories||[];d.sites=d.sites||[];d.portal={title:"",tagline:"",footer:"",...d.portal}}
@@ -143,7 +165,7 @@ const body=m=>{const c=M[m],a=c.get(),q=norm(QS[m]||"");return a.map((o,i)=>[o,i
 const cbBody=()=>{const q=norm(QS.cb||""),a=F.cc.d.b.filter(x=>!q||norm(x.q+x.cat).includes(q));return a.slice(0,shown).map(x=>{const k=qk(x),h=F.cc.d.h.has(k);return`<li class="${h?"off":""}"><div><b>${esc(x.q)}</b><small>${esc(x.cat)} · ${esc(x.dif)}${h?" · masquée":""}</small></div><div class="qa"><button class="sec" data-a="hide" data-k="${esc(k)}">${h?"Afficher":"Masquer"}</button></div></li>`}).join("")+(a.length>shown?`<li><button class="sec" data-a="more">Afficher plus (${a.length-shown})</button></li>`:"")||'<li class="mu">Aucune question.</li>'};
 const lst=m=>`<div class="card"><div class="hd"><h2>${M[m].title} <span class="mu">(${M[m].get().length})</span></h2><div class="qa">${m=="cc"?'<button class="sec" data-a="imp">📥 Importer CSV/JSON</button>':""}<button data-a="add" data-m="${m}">+ Ajouter</button></div></div>${M[m].get().length>6?`<input data-q="${m}" placeholder="Rechercher…" value="${esc(QS[m]||"")}" style="margin-top:10px">`:""}<ul class="ls" id="L-${m}">${body(m)}</ul></div>`;
 const meta=(k,f)=>`<div class="card">${f.map(([p,l])=>`<label>${l}<input data-p="${k}:${p}" value="${esc(gp(F[k].d,p))}"></label>`).join("")}</div>`;
-const bar=k=>`<div class="card"><div class="hd"><div><b>${F[k]?esc(F[k].name):"Aucun fichier choisi"}</b><small>${F[k]?(dirty(k)?"modifié : à récupérer avec le ZIP":"chargé, aucune modification"):k=="bib"?"Saisie directe possible, ou choisissez l’index.html du site":"Choisissez l’index.html du site"}</small></div><div class="qa"><button class="sec" data-pick="1">📂 Choisir l’index</button><button data-site="${k}" ${F[k]?"":"disabled"}>${k=="bib"?"⬇ Télécharger le HTML":"📦 Récupérer le ZIP"}</button></div></div><input id="pf" type="file" accept=".html,text/html,.json,application/json" multiple hidden><p class="mu" style="margin:8px 0 0">Après vos modifications, téléchargez le fichier généré puis remplacez le fichier correspondant dans votre dépôt GitHub (${k=="bib"?"un seul index.html autonome":"index.html"}).</p></div>`;
+const bar=k=>`<div class="card"><div class="hd"><div><b>${F[k]?esc(F[k].name):"Aucun fichier choisi"}</b><small>${F[k]?(dirty(k)?"modifié : à récupérer avec le ZIP":"chargé, aucune modification"):k=="bib"?"Saisie directe possible, ou choisissez l’index.html du site":"Choisissez l’index.html du site"}</small></div><div class="qa"><button class="sec" data-pick="1">📂 Choisir l’index</button><button data-site="${k}" ${F[k]?"":"disabled"}>${k=="bib"?"📦 Récupérer index.html + sw.js":"📦 Récupérer le ZIP"}</button></div></div><input id="pf" type="file" accept=".html,text/html,.json,application/json" multiple hidden><p class="mu" style="margin:8px 0 0">Après vos modifications, téléchargez le fichier généré puis remplacez le fichier correspondant dans votre dépôt GitHub (${k=="bib"?"index.html + sw.js, à remplacer ensemble":"index.html"}).</p></div>`;
 const need=k=>`<h1>${NAMES[k][0]} ${NAMES[k][1]}</h1>${bar(k)}`;
 const kpi=k=>{const d=F[k].d;return(k=="hub"?[[d.items.length,"espaces"],[d.items.filter(x=>x.enabled!==false).length,"visibles"]]:k=="pt"?[[d.sites.length,"sites"],[d.categories.length,"catégories"]]:k=="bib"?[[d.docs.length,"documents"],[d.sites.length,"sites"]]:[[d.b.length,"intégrées"],[d.q.length,"ajoutées"],[d.h.size,"masquées"]]).map(([a,t])=>`<div><b>${a}</b><small>${t}</small></div>`).join("")};
 function diag(){const w=[],U=(n,u)=>{if(/^http:/i.test(u||""))w.push(n+" : lien non sécurisé (http) — préférez https")};
@@ -160,7 +182,7 @@ home:()=>{const w=diag();return`<h1>Tableau de bord</h1><label class="drop" for=
 hub:()=>F.hub?`<h1>🧭 Hub des admins</h1>${bar("hub")}${meta("hub",[["title","Titre"],["tagline","Slogan"],["footer","Pied de page"]])}${lst("hub")}`:need("hub"),
 pt:()=>F.pt?`<h1>🧩 Portail applicatif</h1>${bar("pt")}${meta("pt",[["portal.title","Titre"],["portal.tagline","Slogan"],["portal.footer","Pied de page"]])}${lst("pt")}${lst("ptc")}`:need("pt"),
 cc:()=>F.cc?`<h1>🎓 Cap Concours</h1>${bar("cc")}<div class="card"><div class="kp">${kpi("cc")}</div></div>${lst("cc")}<div class="card"><h2>Questions intégrées au site</h2><p class="mu">Non modifiables, mais vous pouvez les masquer.</p><input data-q="cb" placeholder="Rechercher…" value="${esc(QS.cb||"")}"><ul class="ls" id="L-cb">${cbBody()}</ul></div><input id="impf" type="file" accept=".csv,.json" hidden>`:need("cc"),
-bib:()=>{if(!F.bib){const d={docs:[],sites:[]};F.bib={name:"documents.json + sites.json",text:"",d,snap:SH(d),n:{}}}return`<h1>📚 Bibliothèque numérique</h1>${bar("bib")}${F.bib.text?"":'<div class="card"><p class="mu">Les PDF importés sont encodés directement dans les données de cette page. La publication produit un seul fichier <b>index.html</b> autonome : aucun JSON ni dossier documents à transférer.</p></div>'}${lst("bd")}${lst("bs")}`},
+bib:()=>{if(!F.bib){const d={docs:[],sites:[]};F.bib={name:"documents.json + sites.json",text:"",d,snap:SH(d),n:{}}}return`<h1>📚 Bibliothèque numérique</h1>${bar("bib")}${F.bib.text?"":'<div class="card"><p class="mu">Les PDF importés sont encodés directement dans les données de cette page. La publication produit un <b>index.html</b> autonome et son <b>sw.js</b> : à publier ensemble, sans JSON ni dossier documents.</p></div>'}${lst("bd")}${lst("bs")}`},
 pub:()=>{const ks=Object.keys(F);let b=[];try{b=JSON.parse(LS.getItem("sa.bak")||"[]")}catch(e){}return`<h1>🚀 Publier</h1><div class="card">${ks.length?ks.map(k=>`<div class="row"><div><b>${NAMES[k][0]} ${NAMES[k][1]}</b><small>${esc(F[k].name)} · ${dirty(k)?'<span class="wa">modifié</span>':"à jour"}</small></div><div class="qa"><button data-dl="${k}">⬇ Télécharger</button><button class="sec" data-rv="${k}" ${dirty(k)?"":"disabled"}>↩ Annuler</button></div></div>`).join("")+`<div class="ac"><button data-zip="1">📦 Tout en ZIP</button><button class="sec" data-chk="1">🔗 Vérifier les liens</button></div><p class="mu">Remplacez ensuite les anciens fichiers sur votre hébergement (sur Netlify : onglet Deploys, glissez le fichier ou le dossier).</p>`:'<p class="mu">Aucun fichier chargé.</p>'}</div>
 <div class="card"><h2>Originaux sauvegardés (${b.length})</h2><p class="mu">Copie automatique de chaque fichier à son chargement, stockée dans ce navigateur.</p>${b.map((x,i)=>`<div class="row"><div><b>${NAMES[x.k][1]}</b><small>${esc(x.name)} · ${x.d}</small></div><div class="qa"><button class="sec" data-bd="${i}">⬇</button><button class="sec" data-br="${i}">↩ Restaurer</button></div></div>`).join("")}</div>`},
 sec:()=>`<h1>🛡️ Sécurité</h1><div class="card"><h2>Changer le mot de passe</h2><label>Actuel<input id="p0" type="password" autocomplete="current-password"></label><label>Nouveau (8 caractères min.)<input id="p1" type="password" autocomplete="new-password"></label><div class="ac"><button id="chpw">Modifier</button></div></div><div class="card"><h2>Verrouillage</h2><p class="mu">La console se verrouille seule après 10 minutes d’inactivité.</p><button class="sec" data-lock="1">🔒 Verrouiller maintenant</button></div><div class="card warnb"><b>À savoir</b><p>Ce verrou protège l’ouverture sur cet appareil, mais ne remplace pas une vraie authentification : toute personne qui accède à l’adresse peut lire le fichier. Si la console est en ligne, activez la protection par mot de passe ou l’accès restreint de votre hébergeur, et ne la mettez pas à une adresse devinable.</p></div>`};
@@ -188,13 +210,13 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button,[da
  else if(d.open){const L=links(),ks=d.open=="all"?["adm","app"]:[d.open];let n=0;for(const k of ks){let u=(L[k]||"").trim();if(u&&!/^https?:\/\//i.test(u))u="https://"+u;if(vu(u)){window.open(u,"_blank","noopener");n++}}if(n){log("Ouverture de "+n+" portail(s)")}else toast("Renseignez d’abord une adresse valide.",1)}
  else if(b.id=="th")cycle();
  else if(d.pick)$("#pf").click();
- else if(d.site){const k=d.site,NZ={hub:"hub",pt:"portail",cc:"concours",bib:"bibliotheque"};if(!F[k])return toast("Rien à récupérer.",1);if(k=="bib"){const html=bibHtml();const missing=F.bib.d.docs.filter(x=>!x.file||!x.file.startsWith("data:application/pdf;base64,"));if(missing.length)return toast(missing.length+" document(s) sans PDF intégré. Importez-les avant publication.",1);dlf("index.html",html,"text/html;charset=utf-8");F.bib.text=html;F.bib.snap=SH(F.bib.d);log("HTML autonome de la Bibliothèque téléchargé");toast("✔ Un seul index.html téléchargé.");}else{dlf(NZ[k]+"-maj.zip",zip(outs(k)));log("ZIP de mise à jour : "+NZ[k]);toast("✔ ZIP téléchargé : décompressez-le et envoyez son contenu sur GitHub.");}render()}
+ else if(d.site){const k=d.site,NZ={hub:"hub",pt:"portail",cc:"concours",bib:"bibliotheque"};if(!F[k])return toast("Rien à récupérer.",1);if(k=="bib"){const missing=F.bib.d.docs.filter(x=>!x.file||!x.file.startsWith("data:application/pdf;base64,"));if(missing.length)return toast(missing.length+" document(s) sans PDF intégré. Importez-les avant publication.",1);const pk=outs("bib");dlf("bibliotheque-maj.zip",zip(pk));F.bib.text=pk[0][1];F.bib.snap=SH(F.bib.d);log("ZIP Bibliothèque : index.html + sw.js");toast("✔ ZIP téléchargé : publiez index.html ET sw.js ensemble.");}else{dlf(NZ[k]+"-maj.zip",zip(outs(k)));log("ZIP de mise à jour : "+NZ[k]);toast("✔ ZIP téléchargé : décompressez-le et envoyez son contenu sur GitHub.");}render()}
  else if(d.a=="imp")$("#impf").click();
  else if(d.a=="hide"){const h=F.cc.d.h;h.has(d.k)?h.delete(d.k):h.add(d.k);$("#L-cb").innerHTML=cbBody();render()}
  else if(d.a=="more"){shown+=40;$("#L-cb").innerHTML=cbBody()}
  else if(d.a){const a=M[d.m].get(),i=+d.i;if(d.a=="add")return edit(d.m,1);if(d.a=="ed")return edit(d.m,0,i);
   if(d.a=="up"&&i>0)[a[i-1],a[i]]=[a[i],a[i-1]];else if(d.a=="dn"&&i<a.length-1)[a[i+1],a[i]]=[a[i],a[i+1]];else if(d.a=="rm"){if(!confirm("Supprimer « "+M[d.m].t(a[i]).slice(0,60)+" » ?"))return;a.splice(i,1)}render()}
- else if(d.dl){outs(k).forEach(([n,t])=>dlf(n,t,k=="bib"?"text/html;charset=utf-8":undefined));log("Téléchargé : "+F[k].name);toast(k=="bib"?"✔ HTML autonome téléchargé.":"✔ "+F[k].name+" téléchargé.");render()}
+ else if(d.dl){if(k=="bib")dlf("bibliotheque-maj.zip",zip(outs(k)));else outs(k).forEach(([n,t])=>dlf(n,t));log("Téléchargé : "+F[k].name);toast(k=="bib"?"✔ ZIP téléchargé (index.html + sw.js) : à publier ensemble.":"✔ "+F[k].name+" téléchargé.");render()}
  else if(d.rv){if(!confirm("Annuler toutes les modifications de ce module ?"))return;const o=JSON.parse(F[k].snap);if(k=="cc"){o.h=new Set(o.h);o.b=F.cc.d.b}F[k].d=o;render()}
  else if(d.zip){const n={hub:"hub",pt:"portail",cc:"concours",bib:"bibliotheque"};dlf("superadmin-fichiers.zip",zip([...Object.keys(F).flatMap(x=>outs(x).map(([f,t])=>[n[x]+"/"+f,t]))]));log("ZIP téléchargé");render()}
  else if(d.chk)chk();
