@@ -139,7 +139,7 @@ function ser(k){const f=F[k],d=f.d,now=new Date().toISOString(),J=(o,s)=>JSON.st
  if(k=="cc")return f.text.replace(RX.cb,(m,a,b,c)=>a+J({version:1,updated:now,questions:d.q.map(oq),hidden:[...d.h]},1)+c);
  return f.text.replace(RX.hub,()=>"DEF="+J(d)+";\nfunction get")}
 function save(k){const f=F[k];f.text=ser(k);f.snap=SH(f.d);return f.text}
-function dlf(n,c,t){const u=URL.createObjectURL(c instanceof Blob?c:new Blob([c],{type:t||(/\.json$/i.test(n)?"application/json":/\.(csv)$/i.test(n)?"text/csv":"text/html;charset=utf-8")})),a=document.createElement("a");a.href=u;a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
+function dlf(n,c,t){const u=URL.createObjectURL(c instanceof Blob?c:new Blob([c],{type:t||(/\.json$/i.test(n)?"application/json":/\.js$/i.test(n)?"text/javascript":/\.(csv)$/i.test(n)?"text/csv":"text/html;charset=utf-8")})),a=document.createElement("a");a.href=u;a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
 const crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})(),crc=b=>{let c=-1;for(const x of b)c=crcT[(c^x)&255]^(c>>>8);return(c^-1)>>>0};
 function zip(fs){const e=new TextEncoder(),P=[],C=[];let o=0,cs=0;for(const[n,t]of fs){const nb=e.encode(n),d=t instanceof Uint8Array?t:e.encode(t),c=crc(d),h=new DataView(new ArrayBuffer(30)),g=new DataView(new ArrayBuffer(46));
  h.setUint32(0,0x04034b50,1);h.setUint16(4,20,1);h.setUint16(6,0x800,1);h.setUint32(14,c,1);h.setUint32(18,d.length,1);h.setUint32(22,d.length,1);h.setUint16(26,nb.length,1);P.push(h.buffer,nb,d);
@@ -295,9 +295,9 @@ function ghUpload(k){
  if(!gate2([k]))return;
  if(k=="bib"){const mi=F.bib.d.docs.filter(x=>!x.file||!x.file.startsWith("data:application/pdf;base64,"));if(mi.length)return toast(mi.length+" document(s) sans PDF intégré. Importez-les avant publication.",1)}
  const p=((GH.paths||{})[k]||"").trim().replace(/^\/+/,""),i=p.lastIndexOf("/"),dir=i<0?"":p.slice(0,i),br=ghBrU();
- outs(k).forEach(([n,c])=>dlf(n,c));
+ const fs=outs(k);fs.forEach(([n,c],i)=>setTimeout(()=>dlf(n,c),i*1200));
  log("Envoi manuel GitHub : "+NAMES[k][1]);
- toast("✔ Fichier téléchargé. Sur GitHub : choisissez-le, puis « Commit changes ».");
+ toast(fs.length>1?"✔ "+fs.length+" fichiers en téléchargement (autorisez « plusieurs fichiers » si le navigateur le demande). Sur GitHub : choisissez-les, puis « Commit changes ».":"✔ Fichier téléchargé. Sur GitHub : choisissez-le, puis « Commit changes ».");
  window.open("https://github.com/"+encodeURIComponent(own)+"/"+encodeURIComponent(repo)+"/upload/"+br+(dir?"/"+dir.split("/").map(encodeURIComponent).join("/"):""),"_blank","noopener");
  render()
 }
