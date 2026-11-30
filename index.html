@@ -35,7 +35,7 @@ button{min-height:40px}button:active{transform:scale(.98)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div id="gate"><form id="gf" class="card"><h1>🛡️ SuperAdmin</h1><p id="gm" class="mu"></p><input id="g1" type="password" autocomplete="current-password" placeholder="Mot de passe" required><input id="g2" type="password" autocomplete="new-password" placeholder="Confirmer le mot de passe" style="margin-top:8px"><div class="ac"><button>Ouvrir</button><button type="button" class="sec" id="rst" hidden>Mot de passe oublié</button></div></form></div>
-<div class="lay" id="app" hidden><nav id="nv" aria-label="Navigation principale"></nav><main><div class="top"><button class="sec" id="th"></button><button class="sec" data-undo="1">↶ Défaire</button><button class="sec" data-lock="1">🔒 Verrouiller</button></div><div id="pg"></div></main></div>
+<div class="lay" id="app" hidden><nav id="nv" aria-label="Navigation principale"></nav><main><div class="top"><span class="mu" style="margin-right:auto;align-self:center;font-size:12px">Console v3</span><button class="sec" id="th"></button><button class="sec" data-undo="1">↶ Défaire</button><button class="sec" data-lock="1">🔒 Verrouiller</button></div><div id="pg"></div></main></div>
 <dialog id="dlg"></dialog><div id="toast" role="status"></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim(),uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -65,9 +65,10 @@ function upgradeBibHtml(html){
  const MK='/* Chargement autonome depuis les données intégrées au HTML */',m=html.indexOf(MK),a=m>=0?m:html.indexOf('fetch("documents.json")'),z=a<0?-1:html.indexOf('/* ===== Application installable',a);
  if(a<0||z<0)return html;
  const boot='/* Chargement autonome depuis les données intégrées au HTML */\n'+
- 'var embeddedBib=document.getElementById("bib-data");\n'+
+ 'function bootBib(){var embeddedBib=document.getElementById("bib-data");\n'+
  'if(embeddedBib){try{var embeddedData=JSON.parse(embeddedBib.textContent||"{}");DOCS=Array.isArray(embeddedData.documents)?embeddedData.documents:[];SITES=Array.isArray(embeddedData.sites)?embeddedData.sites:[];}catch(e){DOCS=[];SITES=[];console.error("Données Bibliothèque illisibles",e);}buildFilters();render();}\n'+
- 'else{Promise.all([fetch("documents.json").then(function(r){if(!r.ok)throw new Error("documents.json");return r.json();}).catch(function(){return [];}),fetch("sites.json").then(function(r){if(!r.ok)throw new Error("sites.json");return r.json();}).catch(function(){return [];})]).then(function(v){DOCS=v[0];SITES=v[1];buildFilters();render();});}\n\n';
+ 'else{Promise.all([fetch("documents.json").then(function(r){if(!r.ok)throw new Error("documents.json");return r.json();}).catch(function(){return [];}),fetch("sites.json").then(function(r){if(!r.ok)throw new Error("sites.json");return r.json();}).catch(function(){return [];})]).then(function(v){DOCS=v[0];SITES=v[1];buildFilters();render();});}}\n'+
+ 'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bootBib);else bootBib();\n\n';
  var out=html.slice(0,a)+boot+html.slice(z);
  out=out.replace('  $("r-dl").href=d.file; $("r-dl").onclick=function(){ track("telechargement",d); };', '  var currentPdfUrl=null;\n  try{if(/^data:application\\/pdf;base64,/i.test(d.file||"")){var raw=atob(d.file.split(",")[1]),bytes=new Uint8Array(raw.length);for(var bi=0;bi<raw.length;bi++)bytes[bi]=raw.charCodeAt(bi);currentPdfUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));$("r-dl").href=currentPdfUrl;$("r-dl").download=(d.fileName||d.t||"document")+".pdf";}else{$("r-dl").href=d.file;$("r-dl").removeAttribute("download");}}catch(e){$("r-dl").href="#";}\n  $("r-dl").onclick=function(){ track("telechargement",d); };');
  out=out.replace('  $("r-close").onclick=function(){ if(window._io) window._io.disconnect(); rd.hidden=true; body.innerHTML=""; document.body.style.overflow=""; };', '  $("r-close").onclick=function(){ if(window._io) window._io.disconnect(); rd.hidden=true; body.innerHTML=""; document.body.style.overflow=""; if(currentPdfUrl){URL.revokeObjectURL(currentPdfUrl);currentPdfUrl=null;} };');
@@ -96,9 +97,12 @@ function bibHtmlRaw(){
 }
 const vid=()=>Date.now().toString(36);
 const SWREG='if("serviceWorker" in navigator){window.__swHad=!!navigator.serviceWorker.controller;var __rl=false;navigator.serviceWorker.addEventListener("controllerchange",function(){if(__rl||!window.__swHad)return;__rl=true;location.reload();});window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").then(function(r){r.update();}).catch(function(){});});}';
+const SHIM='(function(){var of=window.fetch;window.fetch=function(u,o){var n=String(u&&u.url||u),m=n.match(/(^|\\/)(documents|sites)\\.json(\\?|$)/);if(!m)return of.apply(this,arguments);var key=m[2]=="documents"?"documents":"sites",self=this;return new Promise(function(res){function go(){var e=document.getElementById("bib-data");if(!e)return res(of.call(self,u,o));try{res(new Response(JSON.stringify(JSON.parse(e.textContent)[key]||[]),{status:200,headers:{"Content-Type":"application/json"}}))}catch(x){res(of.call(self,u,o))}}if(document.readyState=="loading")document.addEventListener("DOMContentLoaded",go);else go()})}})();';
+function bibCheck(h){try{const m=h.match(RX.bib);if(!m)return null;const j=JSON.parse(m[2]);return[(j.documents||[]).length,(j.sites||[]).length,/embeddedBib|bib-shim/.test(h)]}catch(e){return null}}
 function bibHtml(ver){ver=ver||vid();let h=bibHtmlRaw();
  h=h.replace(/\/\* Sans sw\.js[^\n]*\n[^\n]*\n/,()=>SWREG+"\n");
  if(!/serviceWorker\.register\(/.test(h)){const tag="<script>"+SWREG+"<\/script>";h=/<\/body>/i.test(h)?h.replace(/<\/body>/i,()=>tag+"\n</body>"):h+"\n"+tag}
+ if(!/embeddedBib/.test(h)&&!/bib-shim/.test(h)){const sh="<script>/*bib-shim*/"+SHIM+"<\/script>";h=/<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,m=>m+sh):sh+h}
  h=h.replace(/<meta name="build"[^>]*>\n?/,"");
  const mt='<meta name="build" content="'+ver+'">\n';
  return /<\/head>/i.test(h)?h.replace(/<\/head>/i,()=>mt+"</head>"):mt+h}
@@ -221,7 +225,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button,[da
  else if(d.open){const L=links(),ks=d.open=="all"?["adm","app"]:[d.open];let n=0;for(const k of ks){let u=(L[k]||"").trim();if(u&&!/^https?:\/\//i.test(u))u="https://"+u;if(vu(u)){window.open(u,"_blank","noopener");n++}}if(n){log("Ouverture de "+n+" portail(s)");if(n<ks.length)toast("Une des adresses est manquante ou invalide.",1)}else toast("Renseignez d’abord une adresse valide.",1)}
  else if(b.id=="th")cycle();
  else if(d.pick)$("#pf").click();
- else if(d.site){const k=d.site,NZ={hub:"hub",pt:"portail",cc:"concours",bib:"bibliotheque"};if(!F[k])return toast("Rien à récupérer.",1);if(k=="bib"){const missing=F.bib.d.docs.filter(x=>!x.file||!x.file.startsWith("data:application/pdf;base64,"));if(missing.length)return toast(missing.length+" document(s) sans PDF intégré. Importez-les avant publication.",1);const pk=outs("bib");dlf("bibliotheque-maj.zip",zip(pk));F.bib.text=pk[0][1];F.bib.snap=SH(F.bib.d);log("ZIP Bibliothèque : index.html + sw.js");toast("✔ ZIP téléchargé : publiez index.html ET sw.js ensemble.");}else{dlf(NZ[k]+"-maj.zip",zip(outs(k)));log("ZIP de mise à jour : "+NZ[k]);toast("✔ ZIP téléchargé : décompressez-le et envoyez son contenu sur GitHub.");}render()}
+ else if(d.site){const k=d.site,NZ={hub:"hub",pt:"portail",cc:"concours",bib:"bibliotheque"};if(!F[k])return toast("Rien à récupérer.",1);if(k=="bib"){const missing=F.bib.d.docs.filter(x=>!x.file||!x.file.startsWith("data:application/pdf;base64,"));if(missing.length)return toast(missing.length+" document(s) sans PDF intégré. Importez-les avant publication.",1);const pk=outs("bib");dlf("bibliotheque-maj.zip",zip(pk));F.bib.text=pk[0][1];F.bib.snap=SH(F.bib.d);log("ZIP Bibliothèque : index.html + sw.js");(c=>toast("✔ ZIP : "+(c?c[0]+" document(s), "+c[1]+" site(s) intégrés. ":"")+"Publiez index.html ET sw.js ensemble.",!(c&&c[2])))(bibCheck(pk[0][1]));}else{dlf(NZ[k]+"-maj.zip",zip(outs(k)));log("ZIP de mise à jour : "+NZ[k]);toast("✔ ZIP téléchargé : décompressez-le et envoyez son contenu sur GitHub.");}render()}
  else if(d.a=="imp")$("#impf").click();
  else if(d.a=="hide"){const h=F.cc.d.h;h.has(d.k)?h.delete(d.k):h.add(d.k);$("#L-cb").innerHTML=cbBody();render()}
  else if(d.a=="fix"){const x=F.cc.d.b.find(y=>qk(y)==d.k);if(!x)return;const D=F.cc.d,had=D.h.has(d.k),c={...x,id:"ADM-"+uid(""),opts:[...x.opts]};D.h.add(d.k);D.q.push(c);const i=D.q.length-1;await edit("cc",0,i);if(D.q[i]===c){D.q.pop();if(!had)D.h.delete(d.k);render()}}
@@ -258,5 +262,6 @@ $("#gf").onsubmit=async e=>{e.preventDefault();const p=$("#g1").value,m=$("#gm")
 let LT;const rs=()=>{clearTimeout(LT);LT=setTimeout(()=>{if(!$("#app").hidden)gate()},6e5)};["click","keydown","input","touchstart"].forEach(n=>addEventListener(n,rs,{passive:true}));
 $("#rst").onclick=async()=>{if(!confirm("Réinitialiser efface le mot de passe, le brouillon, les originaux sauvegardés et les adresses enregistrées sur cet appareil. Continuer ?"))return;try{const db=await draftDb();db&&db.close()}catch(e){}try{["sa.pw","sa.draft","sa.bak","sa.links"].forEach(k=>localStorage.removeItem(k))}catch(e){}try{indexedDB.deleteDatabase("SuperAdminDrafts")}catch(e){}setTimeout(()=>location.reload(),300)};
 applyTh();gate();
+if("serviceWorker"in navigator)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>{if(x.scope===new URL("./",location.href).href)x.unregister()})).catch(()=>{});
 
 </script></body></html>
